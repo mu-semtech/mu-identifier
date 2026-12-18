@@ -3,7 +3,7 @@ defmodule Manipulators.Outgoing.DetermineSessionDeliveryMode do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
-    mode =
+    requested_mode =
       case List.keyfind(headers, "mu-session-delivery-mode", 0) do
         nil ->
           Map.get(frontend_connection.assigns, :session_delivery_mode, :cookie)
@@ -18,6 +18,13 @@ defmodule Manipulators.Outgoing.DetermineSessionDeliveryMode do
             ":cookie" -> :cookie
             _ -> raise "Unknown Mu-Session-Delivery-Mode value: #{value}. Known values: https://services.semantic.works/mu-identifier/session-delivery/jwt-header, :jwt-header, https://services.semantic.works/mu-identifier/session-delivery/jwt-body, :jwt-body, https://services.semantic.works/mu-identifier/session-delivery/cookie, :cookie"
           end
+      end
+
+    mode =
+      if Application.get_env(:mu_identifier, :process_authorization_header) do
+        requested_mode
+      else
+        :cookie
       end
 
     frontend_connection = Plug.Conn.assign(frontend_connection, :session_delivery_mode, mode)

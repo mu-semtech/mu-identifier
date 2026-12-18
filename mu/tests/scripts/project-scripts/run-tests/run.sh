@@ -151,7 +151,7 @@ else
   printf "\n=== 09-session-revocation.js ===\n"
   run_spec_09
 
-  for SPEC_JS in $APP/cases/1[0-9]-*.js; do
+  for SPEC_JS in $APP/cases/[1-9][0-9]-*.js; do
     SPEC="$(basename "$SPEC_JS")"
     case "$SPEC" in
       17-*) run_spec_17 ;;

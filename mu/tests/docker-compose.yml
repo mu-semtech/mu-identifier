@@ -18,7 +18,7 @@ services:
         aliases:
           - dispatcher
     command: >
-      sh -c "npx mocha --file setup.js
+      sh -c "./node_modules/.bin/mocha --file setup.js
       $${TEST_SPEC:-cases/*.js} --timeout 15000 --exit
       --reporter /tests/summary-reporter.cjs"
 

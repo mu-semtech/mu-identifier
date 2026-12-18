@@ -260,6 +260,7 @@ All settings are configured through environment variables.
 * `INVALID_SESSION_STRATEGY`: strategy applied when a `proxy_session` cookie is present but cannot be decrypted.  Accepted values: `clear_mu_session_id`, `unauthorized`.  Defaults to `clear_mu_session_id`.  Note: `unauthorized` will not forward session headers to the backend as no session data is available.
 * `INVALID_JWT_TOKEN_STRATEGY`: strategy applied when an `Authorization: Bearer` token fails to decode.  Accepted values: `clear_mu_session_id`, `unauthorized`.  Experimental default: `unauthorized`.  Note: `unauthorized` will not forward old session info to the backend as no session data is available.
 * `MU_ALLOW_SESSION_CLEAR_HEADER`: when set to `true`, clients may send `Mu-Session-Clear: true` to initiate a new session as if it were their first request.  Disabled by default.
+* `PROCESS_AUTHORIZATION_HEADER`: when set to `false`, the identifier ignores the `Authorization` header and forwards it to the backend unchanged.  JWT session delivery is disabled and sessions use cookies instead.  Enabled by default.
 * `IDLE_TIMEOUT`: the amount of time (in ms) that idle requests will be kept open (see [`idle_timeout` in the Cowboy docs](https://ninenines.eu/docs/en/cowboy/2.5/manual/cowboy_http/))
 * `OVERRIDE_VARY_HEADER`: EXPERIMENTAL When set, the [`Vary` header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Vary) is overriden with the specified variable, regardless of what the backend provides.
 
@@ -375,7 +376,7 @@ The exact workings of these files is considered internal and it may change throu
 
 Disabling later processors is possible but the mechanics of doing so may change between versions.  Currently two are supported and they can be set for a specific request in the processor:
 - `Plug.Conn.assign(frontend_connection, :skip_cookie_session_reading, true)`: will disable reading the session from a cookie.
-- `Plug.Conn.assign(frontend_connection, :skip_jwt_session_reading, true)`: will disable reading the JWT token and will therefore not try to read the atuhorization header.  This header may still be removed during cleanup of the headers.
+- `Plug.Conn.assign(frontend_connection, :skip_authorization_header_processing, true)`: will disable reading the JWT token and will therefore not try to read the authorization header.  This header may still be removed during cleanup of the headers.
 
 The reader must currently define the `Manipulators.Incoming.CustomSessionReader` module and the writer must define the `Manipulators.Outgoing.CustomSessionWriter` module.  Both must implement `@behaviour ProxyManipulator`.
 

@@ -16,7 +16,7 @@ defmodule Manipulators.Incoming.CustomSessionReader do
           |> Plug.Conn.assign(:mu_session_id, session_id)
           |> Plug.Conn.assign(:mu_auth_allowed_groups, allowed_groups)
           |> Plug.Conn.assign(:skip_cookie_session_reading, true)
-          |> Plug.Conn.assign(:skip_jwt_session_reading, true)
+          |> Plug.Conn.assign(:skip_authorization_header_processing, true)
 
         {headers, {frontend_connection, backend_connection}}
 

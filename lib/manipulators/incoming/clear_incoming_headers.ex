@@ -8,13 +8,19 @@ defmodule Manipulators.Incoming.ClearIncomingHeaders do
   @impl true
   def headers(headers, connection) do
     headers =
+      if Application.get_env(:mu_identifier, :process_authorization_header) do
+        List.keydelete(headers, "authorization", 0)
+      else
+        headers
+      end
+
+    headers =
       headers
       # passed through the stack from identifier
       |> List.keydelete("mu-session-id", 0)
       |> List.keydelete("mu-auth-allowed-groups", 0)
       |> List.keydelete("mu-call-id", 0)
       # consumed by earlier manipulators
-      |> List.keydelete("authorization", 0)
       |> List.keydelete("mu-session-clear", 0)
       # communication to backend
       |> List.keydelete("mu-unauthorized", 0)

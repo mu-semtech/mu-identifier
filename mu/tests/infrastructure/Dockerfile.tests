@@ -1,5 +1,5 @@
 FROM node:lts-alpine
 WORKDIR /tests
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund --loglevel=error
 COPY setup.js helpers.js mock-backend.js capture-session.js wait-for-url.js summary-reporter.cjs summarize.js ./

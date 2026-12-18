@@ -8,7 +8,8 @@ defmodule Manipulators.Incoming.ReadSessionFromCookie do
 
   def headers(headers, {frontend_connection, backend_connection}) do
     cond do
-      match?({_key, "Bearer " <> _token},List.keyfind(headers, "authorization", 0)) ->
+      Application.get_env(:mu_identifier, :process_authorization_header) &&
+          match?({_key, "Bearer " <> _token}, List.keyfind(headers, "authorization", 0)) ->
         # we have received a JWT token, stop further processing
         { headers, { frontend_connection, backend_connection } }
       cookie_present?(frontend_connection) && !cookie_has_session_id?(frontend_connection) ->
