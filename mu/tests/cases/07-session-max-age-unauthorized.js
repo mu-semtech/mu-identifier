@@ -22,8 +22,59 @@ describe('Session max age (unauthorized strategy)', () => {
     });
     const cookie = parseCookie(response1);
 
-    await request('/test', { headers: { cookie } }); // first 401
-    const response3 = await request('/test', { headers: { cookie } });
+    const response2 = await request('/test', { headers: { cookie } });
+    assertStatus(response2, 401);
+    const nextCookie = parseCookie(response2) || cookie;
+    const response3 = await request('/test', { headers: { cookie: nextCookie } });
+    assertStatus(response3, 401);
+  });
+
+  it('keeps the revoked session id across repeated requests using the cookie returned by the 401', async () => {
+    const response1 = await request('/test', {
+      headers: { 'x-test-response-mu-session-valid-until': PAST_TIMESTAMP }
+    });
+    const sessionId = response1.headers.get('x-received-mu-session-id');
+    const cookie = parseCookie(response1);
+
+    const response2 = await request('/test', { headers: { cookie } });
+    assertStatus(response2, 401);
+    const nextCookie = parseCookie(response2) || cookie;
+
+    const hit = backend.expect((req) => {
+      assert.equal(req.headers['revoked-mu-session-id'], sessionId);
+      assert.ok(!req.headers['mu-session-id'], 'mu-session-id must not be sent when unauthorized');
+    });
+    const response3 = await request('/test', { headers: { cookie: nextCookie } });
+    hit.verify();
+    assertStatus(response3, 401);
+  });
+
+  it('keeps the revoked session id across repeated JWT requests using the token returned by the 401', async () => {
+    const response1 = await request('/test', {
+      headers: {
+        'x-test-response-mu-session-delivery-mode': ':jwt-header',
+        'x-test-response-mu-session-valid-until': PAST_TIMESTAMP
+      }
+    });
+    assertStatus(response1, 200);
+    const token = response1.headers.get('mu-auth-token');
+    const sessionId = response1.headers.get('x-received-mu-session-id');
+    assert.ok(token, 'expected Mu-Auth-Token in first response');
+
+    const response2 = await request('/test', {
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assertStatus(response2, 401);
+    const nextToken = response2.headers.get('mu-auth-token') || token;
+
+    const hit = backend.expect((req) => {
+      assert.equal(req.headers['revoked-mu-session-id'], sessionId);
+      assert.ok(!req.headers['mu-session-id'], 'mu-session-id must not be sent when unauthorized');
+    });
+    const response3 = await request('/test', {
+      headers: { authorization: `Bearer ${nextToken}` }
+    });
+    hit.verify();
     assertStatus(response3, 401);
   });
 

@@ -7,8 +7,13 @@ defmodule Manipulators.Outgoing.WriteSessionCookie do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
+    skip_session_write =
+      SessionInvalidation.unauthorized?(frontend_connection) &&
+        frontend_connection.assigns[:reinstate_revoked_session] != true
+    # TODO: This is not fully baked yet.  We should write the data if some partial data already came back.
+
     frontend_connection =
-      if frontend_connection.assigns[:session_delivery_mode] == :cookie do
+      if frontend_connection.assigns[:session_delivery_mode] == :cookie && !skip_session_write do
         previous = frontend_connection.assigns[:previous_session_state]
         current = %{
           session_delivery_mode: frontend_connection.assigns[:session_delivery_mode],

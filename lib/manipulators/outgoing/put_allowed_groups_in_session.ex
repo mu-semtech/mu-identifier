@@ -18,6 +18,8 @@ defmodule Manipulators.Outgoing.PutAllowedGroupsInSession do
       |> List.keyfind("mu-auth-allowed-groups", 0, {nil, nil})
       |> elem(1)
 
+    # Note: we could simplify computation here if needed but having the options laid out is easier to reason on as a
+    # human.
     frontend_connection =
       cond do
         !was_unauthorized
@@ -42,17 +44,14 @@ defmodule Manipulators.Outgoing.PutAllowedGroupsInSession do
         was_unauthorized
         && !reinstate_revoked_session
         && backend_allowed_groups == nil ->
-          # If we should otherwise keep the session revoked, we'll put back the revoked mu_auth_allowed_groups
-          revoked_mu_auth_allowed_groups = frontend_connection.assigns[:revoked_mu_auth_allowed_groups]
-
+          # We should keep the session revoked without mutating session assigns
           frontend_connection
-          |> Plug.Conn.assign(:mu_auth_allowed_groups, revoked_mu_auth_allowed_groups)
 
         was_unauthorized
         && reinstate_revoked_session
         && backend_allowed_groups == nil ->
           # Reinstating the session when a backend doesn't set anything means we'll put back the revoked
-          # mu_auth_allowed_groups andreset the timer
+          # mu_auth_allowed_groups and reset the timer
 
           revoked_mu_auth_allowed_groups = frontend_connection.assigns[:revoked_mu_auth_allowed_groups]
 
@@ -65,9 +64,6 @@ defmodule Manipulators.Outgoing.PutAllowedGroupsInSession do
         && backend_allowed_groups != nil ->
           # Reinstating the session when the backend has provided new mu-auth-allowed-groups means we'll use those
           # instead.
-
-          # Note: we could simplify computation here if needed but having the options laid out is easier to reason on as
-          # a human.
 
           frontend_connection
           |> Plug.Conn.assign(:mu_auth_allowed_groups, backend_allowed_groups)

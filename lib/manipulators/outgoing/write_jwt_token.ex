@@ -8,14 +8,15 @@ defmodule Manipulators.Outgoing.WriteJwtToken do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
-    unauthorized = frontend_connection.assigns[:mu_unauthorized] == true
-    reinstate_revoked_session = frontend_connection.assigns[:reinstate_revoked_session] != true
-    skip_session_write = unauthorized && !reinstate_revoked_session
+    skip_session_write =
+      SessionInvalidation.unauthorized?(frontend_connection) &&
+        frontend_connection.assigns[:reinstate_revoked_session] != true
+    # TODO: This is not fully baked yet.  We should write the data if some partial data already came back.
 
     mode = frontend_connection.assigns[:session_delivery_mode]
 
     {headers, frontend_connection} =
-      if mode in [:jwt_header, :jwt_body] do
+      if mode in [:jwt_header, :jwt_body] && !skip_session_write do
         previous = frontend_connection.assigns[:previous_session_state]
         current = %{
           session_delivery_mode: mode,
