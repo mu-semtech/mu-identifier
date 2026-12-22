@@ -13,7 +13,12 @@ defmodule Manipulators.Outgoing.ReinstateRevokedSession do
       frontend_connection =
         frontend_connection
         |> Plug.Conn.assign(:reinstate_revoked_session, true)
-        |> Plug.Conn.assign(:mu_session_id, frontend_connection.assigns[:revoked_mu_session_id])
+        |> Plug.Conn.assign(:mu_auth_allowed_groups, frontend_connection.assigns[:revoked_mu_auth_allowed_groups])
+        |> Plug.Conn.assign(:session_allowed_groups_set_at, System.os_time(:second))
+        |> SessionInvalidation.resolve(:allowed_groups_revoked)
+        |> SessionInvalidation.resolve(:session_id_revoked)
+        |> SessionInvalidation.resolve(:invalid_session_cookie)
+        |> SessionInvalidation.resolve(:invalid_jwt_token)
 
       {headers, {frontend_connection, backend_connection}}
     else

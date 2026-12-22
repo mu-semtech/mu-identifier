@@ -9,11 +9,20 @@ defmodule Manipulators.Outgoing.UpdateSessionLifetime do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
-    was_unauthorized = SessionInvalidation.query( frontend_connection, { :_, :unauthorized } )
     reinstate_revoked_session = frontend_connection.assigns[:reinstate_revoked_session] == true
     now = System.os_time(:second)
 
-    if was_unauthorized && !reinstate_revoked_session do
+    backend_supplied_valid_until =
+      case List.keyfind(headers, "mu-session-valid-until", 0) do
+        { _key, value } ->
+          String.to_integer(value)
+        nil ->
+          false
+      end
+
+    if SessionInvalidation.unauthorized?(frontend_connection)
+       && !reinstate_revoked_session
+       && !backend_supplied_valid_until do
       {headers, {frontend_connection, backend_connection}}
     else
       # TODO: Perhaps we should (optionally?) warn when we are hitting the session lifetime AND there's no strategy defined to handle that.
@@ -28,14 +37,6 @@ defmodule Manipulators.Outgoing.UpdateSessionLifetime do
 
       original_valid_until = frontend_connection.assigns[:session_lifetime_expires_at]
       revoked_for_session_lifetime = SessionInvalidation.query( frontend_connection, { :session_lifetime_exceeded, :unauthorized } )
-
-      backend_supplied_valid_until =
-        case List.keyfind(headers, "mu-session-valid-until", 0) do
-          { _key, value } ->
-            String.to_integer(value)
-          nil ->
-            false
-        end
 
       valid_until =
         cond do
@@ -53,6 +54,14 @@ defmodule Manipulators.Outgoing.UpdateSessionLifetime do
         end
 
       frontend_connection = Plug.Conn.assign( frontend_connection, :session_lifetime_expires_at, valid_until )
+
+      frontend_connection =
+        if valid_until && valid_until >= now do
+          SessionInvalidation.resolve(frontend_connection, :session_lifetime_exceeded)
+        else
+          frontend_connection
+        end
+
       headers = if valid_until do
           [ {"mu-session-lifetime-expires-in", Integer.to_string(valid_until - now)} | headers ]
         else

@@ -7,14 +7,12 @@ defmodule Manipulators.Outgoing.WriteSessionCookie do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
+    previous = frontend_connection.assigns[:previous_session_state]
     skip_session_write =
-      SessionInvalidation.unauthorized?(frontend_connection) &&
-        frontend_connection.assigns[:reinstate_revoked_session] != true
-    # TODO: This is not fully baked yet.  We should write the data if some partial data already came back.
+      SessionInvalidation.unauthorized?(frontend_connection) && previous == nil
 
     frontend_connection =
       if frontend_connection.assigns[:session_delivery_mode] == :cookie && !skip_session_write do
-        previous = frontend_connection.assigns[:previous_session_state]
         current = %{
           session_delivery_mode: frontend_connection.assigns[:session_delivery_mode],
           mu_session_id: frontend_connection.assigns[:mu_session_id],
@@ -23,6 +21,17 @@ defmodule Manipulators.Outgoing.WriteSessionCookie do
           session_lifetime_expires_at: frontend_connection.assigns[:session_lifetime_expires_at],
           session_last_activity_at: frontend_connection.assigns[:session_last_activity_at]
         }
+
+        current =
+          if SessionInvalidation.unauthorized?(frontend_connection) do
+            %{current |
+              mu_session_id: previous[:mu_session_id],
+              mu_auth_allowed_groups:
+                current.mu_auth_allowed_groups || previous[:mu_auth_allowed_groups]
+            }
+          else
+            current
+          end
 
         if current != previous do
           # Plug.Conn.put_session/3 forces the cookie to be written so we check

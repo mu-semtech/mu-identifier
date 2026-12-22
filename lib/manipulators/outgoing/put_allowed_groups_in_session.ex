@@ -3,76 +3,28 @@ defmodule Manipulators.Outgoing.PutAllowedGroupsInSession do
 
   @impl true
   def headers(headers, {frontend_connection, backend_connection}) do
-    # We have to put the right allowed groups in the session based on:
-    # - what the backend returned
-    # - whether the session was revoked
-    # - whether the session is being reinstated
-    # - what the groups were as we sent them to the backend
-
     now = System.os_time(:second)
     was_unauthorized = SessionInvalidation.query( frontend_connection, { :_, :unauthorized } )
-    reinstate_revoked_session = frontend_connection.assigns[:reinstate_revoked_session] == true
 
     backend_allowed_groups =
       headers
       |> List.keyfind("mu-auth-allowed-groups", 0, {nil, nil})
       |> elem(1)
 
-    # Note: we could simplify computation here if needed but having the options laid out is easier to reason on as a
-    # human.
     frontend_connection =
-      cond do
-        !was_unauthorized
-        && backend_allowed_groups != nil ->
+      if backend_allowed_groups != nil do
+        frontend_connection =
           frontend_connection
           |> Plug.Conn.assign(:mu_auth_allowed_groups, backend_allowed_groups)
           |> Plug.Conn.assign(:session_allowed_groups_set_at, now)
 
-        !was_unauthorized
-        && backend_allowed_groups == nil ->
-          # We should keep the original allowed groups which are already set
+        if was_unauthorized do
+          SessionInvalidation.resolve(frontend_connection, :allowed_groups_revoked)
+        else
           frontend_connection
-
-        was_unauthorized
-        && !reinstate_revoked_session
-        && backend_allowed_groups != nil ->
-          # If we receive new mu-auth-allowed-groups, we'll set those and we will reset the timer (this might repair the session)
-          frontend_connection
-          |> Plug.Conn.assign(:mu_auth_allowed_groups, backend_allowed_groups)
-          |> Plug.Conn.assign(:session_allowed_groups_set_at, now)
-
-        was_unauthorized
-        && !reinstate_revoked_session
-        && backend_allowed_groups == nil ->
-          # We should keep the session revoked without mutating session assigns
-          frontend_connection
-
-        was_unauthorized
-        && reinstate_revoked_session
-        && backend_allowed_groups == nil ->
-          # Reinstating the session when a backend doesn't set anything means we'll put back the revoked
-          # mu_auth_allowed_groups and reset the timer
-
-          revoked_mu_auth_allowed_groups = frontend_connection.assigns[:revoked_mu_auth_allowed_groups]
-
-          frontend_connection
-          |> Plug.Conn.assign(:mu_auth_allowed_groups, revoked_mu_auth_allowed_groups)
-          |> Plug.Conn.assign(:session_allowed_groups_set_at, now)
-
-        was_unauthorized
-        && reinstate_revoked_session
-        && backend_allowed_groups != nil ->
-          # Reinstating the session when the backend has provided new mu-auth-allowed-groups means we'll use those
-          # instead.
-
-          frontend_connection
-          |> Plug.Conn.assign(:mu_auth_allowed_groups, backend_allowed_groups)
-          |> Plug.Conn.assign(:session_allowed_groups_set_at, now)
-
-        true ->
-          # We should keep the original allowed groups which are already set
-          IO.puts( "WARNING: Unexpectedly fell through case for setting allowed groups, not changing connection." )
-          frontend_connection
+        end
+      else
+        frontend_connection
       end
 
     if Application.get_env(:mu_identifier, :log_outgoing_allowed_groups)

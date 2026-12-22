@@ -18,6 +18,32 @@ defmodule SessionInvalidation do
     { headers, register( connection, strategy, reason ) }
   end
 
+  def resolve(connection, reason) do
+    resolved = connection.assigns[:resolved_invalidation_strategies] || []
+    invalidations = connection.assigns[:invalidation_strategies] || []
+
+    if Enum.any?(invalidations, fn {active_reason, _} -> active_reason == reason end) &&
+         !(reason in resolved) do
+      resolved = [reason | resolved]
+
+      connection =
+        Plug.Conn.assign(connection, :resolved_invalidation_strategies, resolved)
+
+      if unauthorized?(connection) &&
+           Enum.all?(invalidations, fn {active_reason, _} -> active_reason in resolved end) do
+        connection
+        |> Plug.Conn.assign(:mu_session_id, connection.assigns[:revoked_mu_session_id])
+        |> Plug.Conn.assign(:mu_auth_allowed_groups,
+          connection.assigns[:mu_auth_allowed_groups] || connection.assigns[:revoked_mu_auth_allowed_groups])
+        |> Plug.Conn.assign(:unauthorized_session, nil)
+      else
+        connection
+      end
+    else
+      connection
+    end
+  end
+
   def query(connection, filter) do
     query_filter(  connection.assigns[:invalidation_strategies], filter )
   end

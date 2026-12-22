@@ -166,7 +166,7 @@ The identifier adds `Mu-Session-Lifetime-Expires-In` and `Mu-Session-Keepalive-E
 
 ### How to recover from an unauthorized session
 
-When the `unauthorized` strategy is applied, every subsequent request from the same session receives a 401 and session state is frozen. There are two ways to unfreeze it.
+When the `unauthorized` strategy is applied, every subsequent request from the same session receives a 401 and session state is frozen. New session data supplied by the backend, such as allowed groups or a session lifetime, is still stored, but the session remains unauthorized until all invalidation reasons have been resolved. There are two ways to recover from this state.
 
 #### Client-initiated reset
 
@@ -183,7 +183,7 @@ A backend service can accept the session again by resolving whatever caused the 
 
     Mu-Reinstate-Session: true
 
-Other session-affecting headers in the same response are processed normally.
+Other session-affecting headers in the same response are processed normally. Not supplying any other will restore the state as it was before.
 
 ### Log the allowed groups in a running stack
 

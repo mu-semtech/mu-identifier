@@ -16,15 +16,17 @@ defmodule Manipulators.Outgoing.UpdateSessionKeepalive do
       headers
       |> List.keydelete("mu-session-keepalive-expires-in", 0)
 
-    was_unauthorized = SessionInvalidation.query( frontend_connection, { :_, :unauthorized } )
     reinstate_revoked_session = frontend_connection.assigns[:reinstate_revoked_session] == true
 
     cond do
-      was_unauthorized
+      SessionInvalidation.unauthorized?(frontend_connection)
       && !reinstate_revoked_session ->
         { headers, { frontend_connection, backend_connection } }
       keepalive_seconds ->
-        frontend_connection = Plug.Conn.assign(frontend_connection, :session_last_activity_at, now)
+        frontend_connection =
+          frontend_connection
+          |> Plug.Conn.assign(:session_last_activity_at, now)
+
         headers = [{"mu-session-keepalive-expires-in", Integer.to_string(keepalive_seconds)} | headers]
         { headers, { frontend_connection, backend_connection } }
       true ->
