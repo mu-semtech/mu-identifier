@@ -168,6 +168,8 @@ The identifier adds `Mu-Session-Lifetime-Expires-In` and `Mu-Session-Keepalive-E
 
 When the `unauthorized` strategy is applied, every subsequent request from the same session receives a 401 and session state is frozen. New session data supplied by the backend, such as allowed groups or a session lifetime, is still stored, but the session remains unauthorized until all invalidation reasons have been resolved. There are two ways to recover from this state.
 
+When there is no previous session state, for example because the cookie or JWT token could not be read, new session data is currently only stored when the backend also sends `Mu-Reinstate-Session`. Backends are currently expected to send that header for these sessions. This may change in the future.
+
 #### Client-initiated reset
 
 Enable `MU_ALLOW_SESSION_CLEAR_HEADER` and have the client send `Mu-Session-Clear: true` on its next request. The identifier drops all session state and issues a fresh session as if it were the client's first request.
