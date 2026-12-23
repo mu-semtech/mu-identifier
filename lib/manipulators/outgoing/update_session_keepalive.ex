@@ -26,6 +26,7 @@ defmodule Manipulators.Outgoing.UpdateSessionKeepalive do
         frontend_connection =
           frontend_connection
           |> Plug.Conn.assign(:session_last_activity_at, now)
+          |> SessionInvalidation.resolve(:session_keepalive_exceeded)
 
         headers = [{"mu-session-keepalive-expires-in", Integer.to_string(keepalive_seconds)} | headers]
         { headers, { frontend_connection, backend_connection } }
