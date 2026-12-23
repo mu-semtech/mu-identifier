@@ -30,7 +30,9 @@ defmodule SessionInvalidation do
         Plug.Conn.assign(connection, :resolved_invalidation_strategies, resolved)
 
       if unauthorized?(connection) &&
-           Enum.all?(invalidations, fn {active_reason, _} -> active_reason in resolved end) do
+           Enum.all?(invalidations, fn {active_reason, strategy} ->
+             strategy != :unauthorized || active_reason in resolved
+           end) do
         connection
         |> Plug.Conn.assign(:mu_session_id, connection.assigns[:revoked_mu_session_id])
         |> Plug.Conn.assign(:mu_auth_allowed_groups,
@@ -99,7 +101,7 @@ defmodule SessionInvalidation do
   end
 
   def cleared_mu_auth_allowed_groups?(connection) do
-    connection.assigns[:cleared_session] != nil
+    Map.has_key?(connection.assigns, :cleared_mu_auth_allowed_groups)
   end
 
   @doc """
