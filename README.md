@@ -147,7 +147,7 @@ Sessions live forever by default.  The identifier supports two independent expir
 **Maximum session age**
 
 A backend service declares how long a session should remain valid by setting `Mu-Session-Valid-Until` (unix timestamp in seconds) in its response.  When `DEFAULT_SESSION_LIFETIME_SECONDS` is set, the identifier applies that as a default for sessions without an explicit expiration.
-p
+
 When a session exceeds its max age, `SESSION_LIFETIME_STRATEGY` is applied:
 
 * `clear_mu_auth_allowed_groups`: clears cached access rights so the backend recalculates them on the next request.
@@ -185,7 +185,7 @@ A backend service can accept the session again by resolving whatever caused the 
 
     Mu-Reinstate-Session: true
 
-Other session-affecting headers in the same response are processed normally. Not supplying any other will restore the state as it was before.
+Other session-affecting headers in the same response are processed normally. Not supplying any other will restore the state as it was before.  In order to reset the session lifetime with this method, `DEFAULT_SESSION_LIFETIME_SECONDS` must be set.
 
 ### Log the allowed groups in a running stack
 
@@ -355,7 +355,7 @@ Previous `mu-auth-allowed-groups` when the `unauthorized` strategy is applied.  
 
 #### Passes `Mu-Auth-Unauthorized` to backend
 
-Present in the request when the `unauthorized` strategy has fired.  The session URI and allowed groups are forwarded as `Revoked-Mu-Session-Id` and `Revoked-Mu-Auth-Allowed-Groups` so the backend has full context without risking them being treated as valid credentials.  All session state writes are frozen until the backend responds with the `Mu-Auth-Reinstate-Session` header.
+Present in the request when the `unauthorized` strategy has fired.  The session URI and allowed groups are forwarded as `Revoked-Mu-Session-Id` and `Revoked-Mu-Auth-Allowed-Groups` so the backend has full context without risking them being treated as valid credentials.  All session state writes are frozen until the backend responds with the `Mu-Reinstate-Session` header.
 
 #### Passes `Revoked-Mu-Session-Id` to backend
 
